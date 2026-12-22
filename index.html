@@ -125,6 +125,12 @@
   #delModal { z-index:30; }
   #delImg { width:100%; max-height:56vh; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.06); margin-bottom:12px; display:block; }
   #delYesBtn { background:#e11d48; border-color:#fb7185; color:#fff; }
+  /* bulk delete of all added photos (button at the very bottom of the grid + confirm panel) */
+  #bulkRow { margin:12px 0 0; }
+  #bulkDelBtn:disabled { opacity:.45; cursor:default; }
+  #bulkModal { z-index:30; }
+  #bulkCount { text-align:center; font-size:15px; margin-bottom:12px; }
+  #bulkYesBtn { background:#e11d48; border-color:#fb7185; color:#fff; }
 </style>
 </head>
 <body>
@@ -208,6 +214,9 @@
   <div class="rowBtns">
     <button class="abtn primary" id="gridCloseBtn">もどる</button>
   </div>
+  <div class="rowBtns" id="bulkRow">
+    <button class="abtn danger" id="bulkDelBtn" type="button">追加した写真を全部消す</button>
+  </div>
 </div>
 
 <div class="modal" id="dupModal">
@@ -227,6 +236,16 @@
   <div class="rowBtns">
     <button class="abtn" id="delNoBtn" type="button">やめる</button>
     <button class="abtn danger" id="delYesBtn" type="button">消す</button>
+  </div>
+</div>
+
+<div class="modal" id="bulkModal">
+  <div class="handleBar"></div>
+  <h2 id="bulkTitle">追加した写真を全部消しますか?</h2>
+  <p id="bulkCount"></p>
+  <div class="rowBtns">
+    <button class="abtn" id="bulkNoBtn" type="button">やめる</button>
+    <button class="abtn danger" id="bulkYesBtn" type="button">全部消す</button>
   </div>
 </div>
 
@@ -698,6 +717,7 @@ document.getElementById("krBtn").addEventListener("click", () => {
 const gridModal = document.getElementById("gridModal");
 const gridWrap = document.getElementById("gridWrap");
 function renderGrid() {
+  refreshBulkBtn();
   gridWrap.innerHTML = "";
   const addTile = document.createElement("div");
   addTile.className = "gitem addTile";
@@ -742,6 +762,46 @@ document.getElementById("gridBtn").addEventListener("click", () => {
   gridModal.classList.add("open");
 });
 document.getElementById("gridCloseBtn").addEventListener("click", () => closeModalAndResume("gridModal"));
+
+/* ---------- bulk delete: remove ALL user-added photos at once ---------- */
+const bulkDelBtn = document.getElementById("bulkDelBtn");
+const bulkModal = document.getElementById("bulkModal");
+const bulkCount = document.getElementById("bulkCount");
+function refreshBulkBtn() {
+  bulkDelBtn.disabled = added.length === 0;
+}
+bulkDelBtn.addEventListener("click", () => {
+  if (!added.length) { toast("追加した写真はないよ"); return; }
+  if (photos.length - added.length <= 0) { toast("最後の1枚は消せないよ"); return; }
+  bulkCount.textContent = added.length + "枚あるよ";
+  setRandomBg(bulkModal); /* random translucent photo background, same as the other panels */
+  modalOpen = true; stopTimer(); /* slideshow stays paused while the panel is open */
+  bulkModal.classList.add("open");
+});
+document.getElementById("bulkNoBtn").addEventListener("click", () => {
+  bulkModal.classList.remove("open"); /* back to the grid underneath, exactly as it was */
+});
+document.getElementById("bulkYesBtn").addEventListener("click", () => {
+  if (!added.length) { bulkModal.classList.remove("open"); return; }
+  const removedIds = added.map(a => a.id);
+  const curId = photos[currentIdx] ? photos[currentIdx].id : null;
+  const curRemoved = removedIds.indexOf(curId) >= 0;
+  added = [];
+  saveJSON(LS_ADD, added);
+  removedIds.forEach(id => { delete captions[id]; });
+  saveJSON(LS_CAP, captions);
+  rebuildPhotos(); /* built-ins and their hidden state are untouched */
+  bulkModal.classList.remove("open");
+  newOrder(-1);
+  if (curRemoved) { anniDismissed = true; hideAnniOverlay(); }
+  const ni = photos.findIndex(q => q.id === curId);
+  const showIdx = ni >= 0 ? ni : Math.min(Math.max(currentIdx, 0), photos.length - 1);
+  showPhoto(showIdx, true); /* if the shown photo was removed, land on a remaining one */
+  if (photos.findIndex(q => q.id === firstId) < 0) firstId = photos[showIdx].id;
+  firstIdx = photos.findIndex(q => q.id === firstId);
+  renderGrid(); /* the grid stays open, re-rendered without the added photos */
+  toast("追加した写真を全部消したよ");
+});
 /* ---------- grid drag-to-dismiss (grab the handle / head, pull down) ---------- */
 const gridHead = document.getElementById("gridHead");
 let gridDrag = null;
