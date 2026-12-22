@@ -90,8 +90,8 @@
   #gridModal { inset:0; top:0; max-height:100dvh; border-radius:0; box-shadow:none; padding:calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
   #gridModal.open { animation:none; }
   /* drag handle: grab the sheet head and pull down to dismiss */
-  #sheetHead { touch-action:none; cursor:grab; padding:2px 0 0; }
-  #sheetHead:active { cursor:grabbing; }
+  #sheetHead, #gridHead { touch-action:none; cursor:grab; padding:2px 0 0; }
+  #sheetHead:active, #gridHead:active { cursor:grabbing; }
   .handleBar { width:44px; height:5px; border-radius:999px; background:rgba(255,255,255,.45); margin:0 auto 8px; }
   .modal h2 { font-family:"Shippori Mincho", serif; font-size:16px; letter-spacing:.12em; margin-bottom:8px; text-align:center; }
   #gridModal h2 { font-size:19px; margin-bottom:14px; }
@@ -200,7 +200,10 @@
 </div>
 
 <div class="modal" id="gridModal">
-  <h2>写真一覧</h2>
+  <div id="gridHead">
+    <div class="handleBar"></div>
+    <h2>写真一覧</h2>
+  </div>
   <div id="gridWrap"></div>
   <div class="rowBtns">
     <button class="abtn primary" id="gridCloseBtn">もどる</button>
@@ -736,6 +739,45 @@ document.getElementById("gridBtn").addEventListener("click", () => {
   gridModal.classList.add("open");
 });
 document.getElementById("gridCloseBtn").addEventListener("click", () => closeModalAndResume("gridModal"));
+/* ---------- grid drag-to-dismiss (grab the handle / head, pull down) ---------- */
+const gridHead = document.getElementById("gridHead");
+let gridDrag = null;
+gridHead.addEventListener("pointerdown", (e) => {
+  gridDrag = { startY: e.clientY, dy: 0 };
+  if (gridHead.setPointerCapture) {
+    try { gridHead.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  gridModal.style.animation = "none";
+  gridModal.style.transition = "none";
+});
+gridHead.addEventListener("pointermove", (e) => {
+  if (!gridDrag) return;
+  gridDrag.dy = Math.max(0, e.clientY - gridDrag.startY);
+  gridModal.style.transform = "translateY(" + gridDrag.dy + "px)";
+});
+function endGridDrag() {
+  if (!gridDrag) return;
+  const dy = gridDrag.dy;
+  gridDrag = null;
+  if (dy > 80) {
+    /* pulled down far enough: close with the same semantics as もどる */
+    closeModalAndResume("gridModal");
+    gridModal.style.transform = "";
+    gridModal.style.transition = "";
+    gridModal.style.animation = "";
+  } else {
+    /* short pull: snap back */
+    gridModal.style.transition = "transform .25s ease";
+    gridModal.style.transform = "translateY(0px)";
+    setTimeout(() => {
+      gridModal.style.transition = "";
+      gridModal.style.transform = "";
+      gridModal.style.animation = "";
+    }, 260);
+  }
+}
+gridHead.addEventListener("pointerup", endGridDrag);
+gridHead.addEventListener("pointercancel", endGridDrag);
 document.getElementById("fileInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
   e.target.value = "";
