@@ -123,6 +123,9 @@
   .gitem.addTile { display:flex; align-items:center; justify-content:center; font-size:30px; color:#a78bfa; border:2px dashed rgba(167,139,250,.6); }
   #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(20,14,34,.92); border:1px solid rgba(167,139,250,.6); color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:all .3s ease; z-index:40; white-space:nowrap; }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  /* duplicate-photo confirm panel (sits above editor / grid) */
+  #dupModal { z-index:30; }
+  #dupImg { width:100%; max-height:42vh; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.06); margin-bottom:10px; display:block; }
 </style>
 </head>
 <body>
@@ -207,6 +210,16 @@
   <div id="gridWrap"></div>
   <div class="rowBtns">
     <button class="abtn primary" id="gridCloseBtn">もどる</button>
+  </div>
+</div>
+
+<div class="modal" id="dupModal">
+  <div class="handleBar"></div>
+  <h2 id="dupTitle">これ一緒だけど載せる?</h2>
+  <img id="dupImg" alt="">
+  <div class="rowBtns">
+    <button class="abtn" id="dupNoBtn" type="button">やめる</button>
+    <button class="abtn primary" id="dupYesBtn" type="button">載せる</button>
   </div>
 </div>
 
@@ -778,35 +791,128 @@ function endGridDrag() {
 }
 gridHead.addEventListener("pointerup", endGridDrag);
 gridHead.addEventListener("pointercancel", endGridDrag);
+/* ---------- duplicate check: perceptual fingerprint ---------- */
+const FP_SIZE = 16;        /* compare at 16x16 grayscale */
+const FP_THRESHOLD = 12;   /* mean per-pixel diff (0-255) at or below = same photo */
+const fpCache = {};        /* photo id -> fingerprint array | null (computed lazily) */
+function computeFingerprint(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const cv = document.createElement("canvas");
+        cv.width = FP_SIZE; cv.height = FP_SIZE;
+        const ctx = cv.getContext("2d");
+        ctx.drawImage(img, 0, 0, FP_SIZE, FP_SIZE);
+        const d = ctx.getImageData(0, 0, FP_SIZE, FP_SIZE).data;
+        const fp = new Array(FP_SIZE * FP_SIZE);
+        for (let i = 0; i < fp.length; i++) {
+          fp[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
+        }
+        resolve(fp);
+      } catch (err) { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+function fpMeanDiff(a, b) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length;
+}
+async function isDuplicatePhoto(src) {
+  const cand = await computeFingerprint(src);
+  if (!cand) return false;
+  for (const p of photos) {
+    if (!(p.id in fpCache)) fpCache[p.id] = await computeFingerprint(p.src);
+    const fp = fpCache[p.id];
+    if (fp && fpMeanDiff(cand, fp) <= FP_THRESHOLD) return true;
+  }
+  return false;
+}
+
+/* ---------- duplicate confirm panel ---------- */
+const dupModal = document.getElementById("dupModal");
+const dupImg = document.getElementById("dupImg");
+let dupResolver = null;
+function askDuplicate(dataUrl) {
+  return new Promise((resolve) => {
+    dupResolver = resolve;
+    dupImg.src = dataUrl;
+    setRandomBg(dupModal); /* random translucent photo background, same as editor/grid */
+    modalOpen = true; stopTimer();
+    dupModal.classList.add("open");
+  });
+}
+function settleDuplicate(ok) {
+  dupModal.classList.remove("open");
+  dupImg.src = "";
+  const r = dupResolver;
+  dupResolver = null;
+  if (r) r(ok);
+}
+document.getElementById("dupYesBtn").addEventListener("click", () => settleDuplicate(true));
+document.getElementById("dupNoBtn").addEventListener("click", () => settleDuplicate(false));
+
+/* ---------- add photo (duplicate-checked, queued so files are checked one by one) ---------- */
+let addUid = 0;
+function commitAddPhoto(dataUrl) {
+  const entry = { id: "u" + Date.now() + "_" + (addUid++), src: dataUrl };
+  added.push(entry);
+  if (!saveJSON(LS_ADD, added)) { added.pop(); toast("保存できなかった…容量オーバーかも"); return; }
+  rebuildPhotos();
+  const idx = photos.length - 1; /* the new photo is appended last */
+  order = order.filter(i => i !== idx);
+  order.push(idx);
+  orderPos = order.length - 1;
+  anniDismissed = true;
+  hideAnniOverlay();
+  gridModal.classList.remove("open");
+  closeEditorAndResume();
+  showPhoto(idx, false);
+  toast("写真を追加したよ");
+}
+const addQueue = [];
+let addProcessing = false;
+function enqueueAdd(dataUrl) {
+  addQueue.push(dataUrl);
+  processAddQueue();
+}
+async function processAddQueue() {
+  if (addProcessing) return;
+  addProcessing = true;
+  while (addQueue.length) {
+    const dataUrl = addQueue.shift();
+    let dup = false;
+    try { dup = await isDuplicatePhoto(dataUrl); } catch (err) { dup = false; }
+    if (dup) {
+      const ok = await askDuplicate(dataUrl);
+      if (!ok) continue; /* やめる: cancel this add; editor/grid stay exactly as they were */
+    }
+    commitAddPhoto(dataUrl);
+  }
+  addProcessing = false;
+}
 document.getElementById("fileInput").addEventListener("change", (e) => {
-  const file = e.target.files[0];
+  const files = Array.prototype.slice.call(e.target.files || []);
   e.target.value = "";
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.onload = () => {
-    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
-    const cv = document.createElement("canvas");
-    cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
-    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-    URL.revokeObjectURL(url);
-    const dataUrl = cv.toDataURL("image/jpeg", 0.78);
-    const entry = { id: "u" + Date.now(), src: dataUrl };
-    added.push(entry);
-    if (!saveJSON(LS_ADD, added)) { added.pop(); toast("保存できなかった…容量オーバーかも"); return; }
-    rebuildPhotos();
-    const idx = photos.length - 1; /* the new photo is appended last */
-    order = order.filter(i => i !== idx);
-    order.push(idx);
-    orderPos = order.length - 1;
-    anniDismissed = true;
-    hideAnniOverlay();
-    gridModal.classList.remove("open");
-    closeEditorAndResume();
-    showPhoto(idx, false);
-    toast("写真を追加したよ");
-  };
-  img.src = url;
+  files.forEach((file) => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      const dataUrl = cv.toDataURL("image/jpeg", 0.78);
+      enqueueAdd(dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); };
+    img.src = url;
+  });
 });
 
 /* ---------- mascot ---------- */
