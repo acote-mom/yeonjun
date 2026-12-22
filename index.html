@@ -115,17 +115,16 @@
   .gitem img { width:100%; height:100%; object-fit:cover; display:block; }
   .gitem .badge { position:absolute; left:4px; bottom:4px; background:rgba(139,92,246,.92); color:#fff; font-size:10px; padding:2px 7px; border-radius:999px; }
   .gitem .del { position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:none; background:rgba(0,0,0,.65); color:#fff; font-size:14px; cursor:pointer; line-height:1; }
-  .gitem .delConfirm { position:absolute; inset:0; background:rgba(10,6,20,.8); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; z-index:2; }
-  .gitem .delConfirm .q { font-size:13px; font-weight:700; color:#fff; }
-  .gitem .delConfirm .delRow { display:flex; gap:6px; }
-  .gitem .delYes { background:#e11d48; border:none; color:#fff; border-radius:999px; font-size:12px; font-weight:700; padding:6px 12px; cursor:pointer; }
-  .gitem .delNo { background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.4); color:#fff; border-radius:999px; font-size:12px; padding:6px 12px; cursor:pointer; }
   .gitem.addTile { display:flex; align-items:center; justify-content:center; font-size:30px; color:#a78bfa; border:2px dashed rgba(167,139,250,.6); }
   #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px); background:rgba(20,14,34,.92); border:1px solid rgba(167,139,250,.6); color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; opacity:0; pointer-events:none; transition:all .3s ease; z-index:40; white-space:nowrap; }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
   /* duplicate-photo confirm panel (sits above editor / grid) */
   #dupModal { z-index:30; }
   #dupImg { width:100%; max-height:42vh; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.06); margin-bottom:10px; display:block; }
+  /* delete-photo confirm panel (sits above editor / grid): the photo itself is the focus */
+  #delModal { z-index:30; }
+  #delImg { width:100%; max-height:56vh; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.06); margin-bottom:12px; display:block; }
+  #delYesBtn { background:#e11d48; border-color:#fb7185; color:#fff; }
 </style>
 </head>
 <body>
@@ -172,8 +171,6 @@
   <div class="rowBtns photoBtns">
     <button class="abtn" id="addPhotoBtn" type="button">写真を追加</button>
     <button class="abtn danger" id="deletePhotoBtn" type="button" style="display:none">この写真を消す</button>
-    <button class="abtn danger" id="deleteYesBtn" type="button" style="display:none">消す</button>
-    <button class="abtn" id="deleteNoBtn" type="button" style="display:none">やめる</button>
   </div>
   <div id="photoMsg"></div>
   <button id="anniOpenBtn" type="button">記念日を追加</button>
@@ -220,6 +217,16 @@
   <div class="rowBtns">
     <button class="abtn" id="dupNoBtn" type="button">やめる</button>
     <button class="abtn primary" id="dupYesBtn" type="button">載せる</button>
+  </div>
+</div>
+
+<div class="modal" id="delModal">
+  <div class="handleBar"></div>
+  <h2 id="delTitle">消しますか?</h2>
+  <img id="delImg" alt="">
+  <div class="rowBtns">
+    <button class="abtn" id="delNoBtn" type="button">やめる</button>
+    <button class="abtn danger" id="delYesBtn" type="button">消す</button>
   </div>
 </div>
 
@@ -481,51 +488,61 @@ sheetHead.addEventListener("pointercancel", endSheetDrag);
 /* ---------- photo add / delete (inside the editor) ---------- */
 const addPhotoBtn = document.getElementById("addPhotoBtn");
 const deletePhotoBtn = document.getElementById("deletePhotoBtn");
-const deleteYesBtn = document.getElementById("deleteYesBtn");
-const deleteNoBtn = document.getElementById("deleteNoBtn");
 const photoMsg = document.getElementById("photoMsg");
-let deleteArmed = false;
 function setPhotoMsg(msg) { photoMsg.textContent = msg || ""; }
-function resetDeleteConfirm() {
-  deleteArmed = false;
-  deletePhotoBtn.textContent = "この写真を消す";
-  deletePhotoBtn.disabled = false;
-  deleteYesBtn.style.display = "none";
-  deleteNoBtn.style.display = "none";
-}
 function updatePhotoControls() {
   if (photos.length <= 1) {
     /* the very last remaining photo can never be deleted */
     deletePhotoBtn.style.display = "none";
-    resetDeleteConfirm();
     setPhotoMsg("最後の1枚は消せないよ");
     return;
   }
   /* added photos and built-ins alike can be deleted from the editor
      (built-ins are hidden via yeonjun_hidden_v1, added ones removed) */
   deletePhotoBtn.style.display = "";
-  resetDeleteConfirm();
 }
 addPhotoBtn.addEventListener("click", () => {
   setPhotoMsg("");
-  resetDeleteConfirm();
   document.getElementById("fileInput").click();
 });
 deletePhotoBtn.addEventListener("click", () => {
   if (photos.length <= 1) return;
-  deleteArmed = true;
-  deletePhotoBtn.textContent = "本当に消す?";
-  deletePhotoBtn.disabled = true;
-  deleteYesBtn.style.display = "";
-  deleteNoBtn.style.display = "";
+  askDeletePhoto(photos[currentIdx], "editor");
 });
-deleteNoBtn.addEventListener("click", () => {
-  updatePhotoControls();
+
+/* ---------- delete-photo confirm panel (photo shown large + 消しますか?) ---------- */
+const delModal = document.getElementById("delModal");
+const delImg = document.getElementById("delImg");
+let pendingDelete = null; /* { id, from: "editor" | "grid" } */
+function askDeletePhoto(photo, from) {
+  if (!photo || photos.length <= 1) return;
+  pendingDelete = { id: photo.id, from: from };
+  delImg.src = photo.src;
+  setRandomBg(delModal); /* random translucent photo background, same as editor/grid */
+  modalOpen = true; stopTimer(); /* slideshow stays paused while the panel is open */
+  delModal.classList.add("open");
+}
+function closeDeletePanel() {
+  delModal.classList.remove("open");
+  delImg.src = "";
+  pendingDelete = null;
+}
+document.getElementById("delNoBtn").addEventListener("click", () => {
+  closeDeletePanel(); /* back to the editor / grid underneath, exactly as it was */
 });
-deleteYesBtn.addEventListener("click", () => {
-  const photo = photos[currentIdx];
-  if (!deleteArmed || !photo) return;
-  if (photos.length <= 1) { updatePhotoControls(); return; }
+document.getElementById("delYesBtn").addEventListener("click", () => {
+  if (!pendingDelete) return;
+  const from = pendingDelete.from;
+  const photo = photos.find(p => p.id === pendingDelete.id);
+  closeDeletePanel();
+  if (!photo) return;
+  if (photos.length <= 1) { toast("最後の1枚は消せないよ"); return; }
+  if (from === "editor") performDeleteFromEditor(photo);
+  else performDeleteFromGrid(photo);
+});
+/* delete the photo currently open in the editor, then close the editor
+   and move on to the next photo (the old editor flow's post-delete state) */
+function performDeleteFromEditor(photo) {
   const oldOrderIds = order.map(i => photos[i] && photos[i].id);
   const oi = oldOrderIds.indexOf(photo.id);
   let targetId = null;
@@ -556,11 +573,36 @@ deleteYesBtn.addEventListener("click", () => {
   if (orderPos < 0) { order.unshift(targetIdx); orderPos = 0; }
   anniDismissed = true;
   hideAnniOverlay();
-  resetDeleteConfirm();
   closeEditorAndResume();
   showPhoto(targetIdx, false);
   toast("写真を消したよ");
-});
+}
+/* delete a photo picked in the grid; the grid stays open and re-renders
+   (the old grid flow's post-delete state) */
+function performDeleteFromGrid(p) {
+  const curId = photos[currentIdx] ? photos[currentIdx].id : null;
+  if (p.builtin) {
+    if (hiddenBuiltins.indexOf(p.id) < 0) hiddenBuiltins.push(p.id);
+    saveJSON(LS_HIDDEN, hiddenBuiltins);
+  } else {
+    added = added.filter(a => a.id !== p.id);
+    saveJSON(LS_ADD, added);
+  }
+  delete captions[p.id]; saveJSON(LS_CAP, captions);
+  rebuildPhotos();
+  newOrder(-1);
+  anniDismissed = true;
+  hideAnniOverlay();
+  const ni = photos.findIndex(q2 => q2.id === curId);
+  const showIdx = ni >= 0 ? ni : Math.min(currentIdx, photos.length - 1);
+  showPhoto(showIdx, true);
+  if (firstId === p.id || photos.findIndex(q2 => q2.id === firstId) < 0) {
+    firstId = photos[showIdx].id;
+  }
+  firstIdx = photos.findIndex(q2 => q2.id === firstId);
+  renderGrid();
+  toast("写真を消したよ");
+}
 
 /* ---------- Korean conversion (on-device) ---------- */
 const KR_DICT = {
@@ -655,7 +697,6 @@ document.getElementById("krBtn").addEventListener("click", () => {
 /* ---------- grid & add photo ---------- */
 const gridModal = document.getElementById("gridModal");
 const gridWrap = document.getElementById("gridWrap");
-let pendingDeleteId = null;
 function renderGrid() {
   gridWrap.innerHTML = "";
   const addTile = document.createElement("div");
@@ -681,59 +722,9 @@ function renderGrid() {
       del.addEventListener("click", (e) => {
         e.stopPropagation();
         if (photos.length <= 1) { toast("最後の1枚は消せないよ"); return; }
-        pendingDeleteId = p.id;
-        renderGrid();
+        askDeletePhoto(p, "grid");
       });
       item.appendChild(del);
-      if (pendingDeleteId === p.id) {
-        const cf = document.createElement("div");
-        cf.className = "delConfirm";
-        const q = document.createElement("div");
-        q.className = "q"; q.textContent = "消す？";
-        cf.appendChild(q);
-        const row = document.createElement("div");
-        row.className = "delRow";
-        const yes = document.createElement("button");
-        yes.className = "delYes"; yes.textContent = "消す";
-        yes.addEventListener("click", (e) => {
-          e.stopPropagation();
-          pendingDeleteId = null;
-          if (photos.length <= 1) { renderGrid(); toast("最後の1枚は消せないよ"); return; }
-          const curId = photos[currentIdx] ? photos[currentIdx].id : null;
-          if (p.builtin) {
-            if (hiddenBuiltins.indexOf(p.id) < 0) hiddenBuiltins.push(p.id);
-            saveJSON(LS_HIDDEN, hiddenBuiltins);
-          } else {
-            added = added.filter(a => a.id !== p.id);
-            saveJSON(LS_ADD, added);
-          }
-          delete captions[p.id]; saveJSON(LS_CAP, captions);
-          rebuildPhotos();
-          newOrder(-1);
-          anniDismissed = true;
-          hideAnniOverlay();
-          const ni = photos.findIndex(q2 => q2.id === curId);
-          const showIdx = ni >= 0 ? ni : Math.min(currentIdx, photos.length - 1);
-          showPhoto(showIdx, true);
-          if (firstId === p.id || photos.findIndex(q2 => q2.id === firstId) < 0) {
-            firstId = photos[showIdx].id;
-          }
-          firstIdx = photos.findIndex(q2 => q2.id === firstId);
-          renderGrid();
-          toast("写真を消したよ");
-        });
-        const no = document.createElement("button");
-        no.className = "delNo"; no.textContent = "やめる";
-        no.addEventListener("click", (e) => {
-          e.stopPropagation();
-          pendingDeleteId = null;
-          renderGrid();
-        });
-        row.appendChild(yes); row.appendChild(no);
-        cf.appendChild(row);
-        cf.addEventListener("click", (e) => { e.stopPropagation(); });
-        item.appendChild(cf);
-      }
     }
     item.addEventListener("click", () => {
       anniDismissed = true;
@@ -745,7 +736,6 @@ function renderGrid() {
   });
 }
 document.getElementById("gridBtn").addEventListener("click", () => {
-  pendingDeleteId = null;
   renderGrid();
   setRandomBg(gridModal);
   modalOpen = true; stopTimer();
