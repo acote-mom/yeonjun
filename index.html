@@ -202,6 +202,7 @@ const LS_CAP = "yeonjun_captions_v1";
 const LS_ADD = "yeonjun_added_v1";
 const LS_ANNI = "yeonjun_anniversaries_v1";
 const LS_ANNI_OVR = "yeonjun_anni_overrides_v1";
+const LS_HIDDEN = "yeonjun_hidden_v1";
 
 /* ---------- data ---------- */
 function loadJSON(key, fallback) {
@@ -214,9 +215,12 @@ function saveJSON(key, val) {
 }
 let captions = loadJSON(LS_CAP, {});           // id -> {text, font}
 let added = loadJSON(LS_ADD, []);               // [{id, src}]
+let hiddenBuiltins = loadJSON(LS_HIDDEN, []);  // [builtin ids] built-ins the user deleted (hidden, recoverable only by clearing site data)
+if (!Array.isArray(hiddenBuiltins)) hiddenBuiltins = [];
 let photos = [];
 function rebuildPhotos() {
-  photos = BUILTIN.map((src, i) => ({ id: "b" + i, src: src, builtin: true }));
+  photos = BUILTIN.map((src, i) => ({ id: "b" + i, src: src, builtin: true }))
+    .filter(p => hiddenBuiltins.indexOf(p.id) < 0);
   added.forEach(p => photos.push({ id: p.id, src: p.src, builtin: false }));
 }
 rebuildPhotos();
@@ -476,12 +480,13 @@ function renderGrid() {
       badge.className = "badge"; badge.textContent = "文字入り";
       item.appendChild(badge);
     }
-    if (!p.builtin) {
+    {
       const del = document.createElement("button");
       del.className = "del"; del.textContent = "×";
       del.setAttribute("aria-label", "この写真を消す");
       del.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (photos.length <= 1) { toast("最後の1枚は消せないよ"); return; }
         pendingDeleteId = p.id;
         renderGrid();
       });
@@ -499,16 +504,27 @@ function renderGrid() {
         yes.addEventListener("click", (e) => {
           e.stopPropagation();
           pendingDeleteId = null;
+          if (photos.length <= 1) { renderGrid(); toast("最後の1枚は消せないよ"); return; }
           const curId = photos[currentIdx] ? photos[currentIdx].id : null;
-          added = added.filter(a => a.id !== p.id);
-          saveJSON(LS_ADD, added);
+          if (p.builtin) {
+            if (hiddenBuiltins.indexOf(p.id) < 0) hiddenBuiltins.push(p.id);
+            saveJSON(LS_HIDDEN, hiddenBuiltins);
+          } else {
+            added = added.filter(a => a.id !== p.id);
+            saveJSON(LS_ADD, added);
+          }
           delete captions[p.id]; saveJSON(LS_CAP, captions);
           rebuildPhotos();
           newOrder(-1);
           anniDismissed = true;
           hideAnniOverlay();
           const ni = photos.findIndex(q2 => q2.id === curId);
-          showPhoto(ni >= 0 ? ni : Math.min(currentIdx, photos.length - 1), true);
+          const showIdx = ni >= 0 ? ni : Math.min(currentIdx, photos.length - 1);
+          showPhoto(showIdx, true);
+          if (firstId === p.id || photos.findIndex(q2 => q2.id === firstId) < 0) {
+            firstId = photos[showIdx].id;
+          }
+          firstIdx = photos.findIndex(q2 => q2.id === firstId);
           renderGrid();
           toast("写真を消したよ");
         });
@@ -676,6 +692,7 @@ function anniBuiltinMsg(m, d) {
 let anniMsg = null;
 let anniDismissed = false;
 let firstIdx = 0;
+let firstId = null;   // id of the anniversary "first photo"; follows the first remaining photo
 function anniForDate(m, d) {
   const u = userAnni.find(a => a && a.month === m && a.day === d);
   if (u) return u.message;
@@ -713,6 +730,8 @@ anniBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
 anniBtn.addEventListener("click", () => {
   if (!anniMsg) return;
   anniDismissed = false;
+  firstIdx = photos.findIndex(p => p.id === firstId);
+  if (firstIdx < 0) { firstIdx = 0; firstId = photos[0] ? photos[0].id : null; }
   const rest = shuffled(photos.map((_, i) => i).filter(i => i !== firstIdx));
   order = [firstIdx].concat(rest);
   orderPos = 0;
@@ -923,6 +942,7 @@ function toast(msg) {
 newOrder(-1);
 showPhoto(order[0], true);
 firstIdx = order[0];
+firstId = photos[order[0]] ? photos[order[0]].id : null;
 refreshAnni();
 placeMascotInitial();
 lastLine = composeLine();
