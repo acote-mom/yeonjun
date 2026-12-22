@@ -17,20 +17,22 @@
   #vignette { position:absolute; inset:0; pointer-events:none; background:linear-gradient(to bottom, rgba(10,6,20,.28) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 55%, rgba(10,6,20,.38) 100%); }
   #appTitle { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 12px); left:16px; font-family:"Shippori Mincho", serif; font-weight:800; font-size:22px; letter-spacing:.35em; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.55); pointer-events:none; z-index:5; }
   /* caption: lower third, never over the face */
-  #captionBand { position:absolute; left:0; right:0; bottom:24%; display:flex; justify-content:center; pointer-events:none; z-index:4; padding:0 18px; }
+  #captionBand { position:absolute; left:0; right:0; bottom:24%; display:flex; justify-content:center; pointer-events:none; z-index:4; padding:0 18px; transition:bottom .3s ease; }
+  /* while the editor sheet is open, lift the caption onto the still-visible photo area */
+  #stage.editing #captionBand { bottom:56%; }
   #captionText { max-width:92%; text-align:center; font-size:30px; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.75), 0 0 22px rgba(0,0,0,.45); white-space:pre-wrap; }
   .f-mincho { font-family:"Shippori Mincho","Hiragino Mincho ProN",serif; font-weight:800; }
   .f-hand   { font-family:"Yomogi","Hiragino Maru Gothic ProN",cursive; }
   .f-round  { font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif; font-weight:800; }
   .f-brush  { font-family:"Yuji Syuku","Hiragino Mincho ProN",serif; }
-  /* controls */
-  #controls { position:absolute; left:0; right:0; bottom:0; z-index:8; padding:10px 12px calc(env(safe-area-inset-bottom, 0px) + 14px); background:linear-gradient(to top, rgba(12,8,24,.72), rgba(12,8,24,0)); opacity:0; pointer-events:none; transition:opacity .25s ease; }
-  #controls.show { opacity:1; pointer-events:auto; }
-  #counter { text-align:center; font-size:12px; letter-spacing:.15em; opacity:.9; margin-bottom:8px; text-shadow:0 1px 4px rgba(0,0,0,.6); }
-  #btnRow { display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:nowrap; }
-  .cbtn { flex:0 0 auto; min-width:52px; height:52px; padding:0 12px; border-radius:999px; border:1px solid #a78bfa; background:#8b5cf6; color:#fff; font-size:19px; display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; backdrop-filter:blur(4px); box-shadow:0 3px 12px rgba(139,92,246,.45); }
-  .cbtn:active { transform:scale(.94); }
-  .cbtn .lbl { font-size:11px; }
+  /* prev / next buttons */
+  .navBtn { position:absolute; top:50%; transform:translateY(-50%); z-index:7; width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,.55); background:rgba(139,92,246,.45); color:#fff; font-size:28px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; text-shadow:0 1px 4px rgba(0,0,0,.35); box-shadow:0 3px 12px rgba(139,92,246,.35); }
+  .navBtn:active { transform:translateY(-50%) scale(.93); background:rgba(139,92,246,.7); }
+  #prevBtn { left:10px; }
+  #nextBtn { right:10px; }
+  /* photo list (grid) button, top-right corner */
+  #gridBtn { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); right:12px; z-index:7; height:40px; padding:0 13px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(139,92,246,.45); color:#fff; font-size:13px; font-weight:700; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,.25); }
+  #gridBtn:active { transform:scale(.94); }
   /* mascot */
   #mascot { position:absolute; width:96px; height:116px; z-index:6; touch-action:none; cursor:pointer; }
   #mascotImg { width:96px; height:auto; display:block; pointer-events:none; filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)); animation:bob 2.6s ease-in-out infinite; }
@@ -52,7 +54,7 @@
   #anniText::before { top:-16px; left:-22px; }
   #anniText::after { bottom:-14px; right:-20px; animation-delay:.8s; }
   @keyframes anniTwinkle { 0%,100% { opacity:.15; transform:scale(.7) rotate(0deg); } 50% { opacity:1; transform:scale(1.15) rotate(25deg); } }
-  #anniBtn { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); right:12px; z-index:7; width:40px; height:40px; border-radius:50%; border:1px solid rgba(255,255,255,.35); background:rgba(20,16,28,.35); color:#fff; font-size:18px; line-height:1; cursor:pointer; display:none; align-items:center; justify-content:center; padding:0; }
+  #anniBtn { position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px); right:62px; z-index:7; width:40px; height:40px; border-radius:50%; border:1px solid rgba(255,255,255,.35); background:rgba(20,16,28,.35); color:#fff; font-size:18px; line-height:1; cursor:pointer; display:none; align-items:center; justify-content:center; padding:0; }
   #anniBtn.show { display:flex; }
   #anniBtn:active { transform:scale(.94); }
   /* anniversary settings (inside editor) */
@@ -81,22 +83,32 @@
   .anniDel { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.3); color:#fff; border-radius:999px; font-size:12px; padding:5px 10px; cursor:pointer; white-space:nowrap; }
   #anniEmpty { font-size:12px; opacity:.65; text-align:center; padding:6px 0 2px; }
   /* modals */
-  .modal { position:fixed; inset:0; z-index:20; background:rgba(14,10,24,.97); display:none; flex-direction:column; padding:calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); overflow-y:auto; }
-  .modal.open { display:flex; }
-  .modal h2 { font-family:"Shippori Mincho", serif; font-size:19px; letter-spacing:.12em; margin-bottom:14px; text-align:center; }
-  #editPreviewWrap { background:#241b38; border-radius:14px; min-height:110px; display:flex; align-items:center; justify-content:center; padding:16px; margin-bottom:14px; }
-  #editPreview { font-size:26px; text-align:center; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; white-space:pre-wrap; text-shadow:0 2px 6px rgba(0,0,0,.6); }
-  #capInput { width:100%; min-height:74px; border-radius:12px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font-size:17px; padding:12px; resize:vertical; }
+  .modal { position:fixed; left:0; right:0; bottom:0; top:auto; height:auto; max-height:94dvh; z-index:20; background-color:rgba(14,10,24,.97); background-size:cover; background-position:center; border-radius:22px 22px 0 0; box-shadow:0 -10px 34px rgba(0,0,0,.55); display:none; flex-direction:column; padding:12px 14px calc(env(safe-area-inset-bottom, 0px) + 12px); overflow-y:auto; }
+  .modal.open { display:flex; animation:sheetUp .28s ease; }
+  @keyframes sheetUp { from { transform:translateY(24px); opacity:.4; } to { transform:translateY(0); opacity:1; } }
+  /* the photo grid stays a full-screen view */
+  #gridModal { inset:0; top:0; max-height:100dvh; border-radius:0; box-shadow:none; padding:calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  #gridModal.open { animation:none; }
+  /* drag handle: grab the sheet head and pull down to dismiss */
+  #sheetHead { touch-action:none; cursor:grab; padding:2px 0 0; }
+  #sheetHead:active { cursor:grabbing; }
+  .handleBar { width:44px; height:5px; border-radius:999px; background:rgba(255,255,255,.45); margin:0 auto 8px; }
+  .modal h2 { font-family:"Shippori Mincho", serif; font-size:16px; letter-spacing:.12em; margin-bottom:8px; text-align:center; }
+  #gridModal h2 { font-size:19px; margin-bottom:14px; }
+  #capInput { width:100%; height:54px; border-radius:12px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font-size:16px; padding:10px; resize:none; }
   #capInput::placeholder { color:rgba(255,255,255,.45); }
-  .fontGrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
-  .fontOpt { border:2px solid rgba(255,255,255,.25); border-radius:12px; padding:12px 6px; text-align:center; font-size:21px; cursor:pointer; background:rgba(255,255,255,.05); color:#fff; }
-  .fontOpt small { display:block; font-size:11px; opacity:.75; margin-top:4px; font-family:sans-serif; }
+  .fontGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:8px 0 0; }
+  .fontOpt { border:2px solid rgba(255,255,255,.25); border-radius:10px; padding:6px 2px; text-align:center; font-size:15px; cursor:pointer; background:rgba(255,255,255,.05); color:#fff; }
+  .fontOpt small { display:block; font-size:9px; opacity:.75; margin-top:1px; font-family:sans-serif; }
   .fontOpt.sel { border-color:#8b5cf6; background:rgba(139,92,246,.25); }
-  .rowBtns { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
-  .abtn { flex:1 1 auto; min-height:50px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.1); color:#fff; font-size:15px; font-weight:700; cursor:pointer; padding:10px 14px; }
+  .rowBtns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .abtn { flex:1 1 auto; min-height:42px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.1); color:#fff; font-size:14px; font-weight:700; cursor:pointer; padding:8px 10px; }
   .abtn.primary { background:#8b5cf6; border-color:#a78bfa; }
   .abtn:active { transform:scale(.97); }
-  #krNote { font-size:12px; color:#fbbf24; min-height:16px; margin-top:8px; text-align:center; }
+  #krNote { font-size:11px; color:#fbbf24; min-height:14px; margin-top:4px; text-align:center; }
+  .photoBtns { margin-top:10px; }
+  .abtn.danger { border-color:rgba(248,113,113,.65); color:#fecaca; }
+  #photoMsg { font-size:12px; color:#fbbf24; min-height:16px; margin-top:5px; text-align:center; }
   /* grid */
   #gridWrap { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
   .gitem { position:relative; aspect-ratio:3/4; border-radius:8px; overflow:hidden; cursor:pointer; background:#241b38; }
@@ -126,21 +138,16 @@
     <div id="bubble"></div>
     <img id="mascotImg" alt="">
   </div>
-  <div id="controls">
-    <div id="counter"></div>
-    <div id="btnRow">
-      <button class="cbtn" id="prevBtn" aria-label="前の写真">⏮</button>
-      <button class="cbtn" id="nextBtn" aria-label="次の写真">⏭</button>
-      <button class="cbtn" id="editBtn"><span>✏️</span><span class="lbl">文字</span></button>
-      <button class="cbtn" id="gridBtn"><span>▦</span><span class="lbl">一覧</span></button>
-      <button class="cbtn" id="addBtn"><span>＋</span><span class="lbl">写真</span></button>
-    </div>
-  </div>
+  <button id="prevBtn" class="navBtn" type="button" aria-label="前へ">‹</button>
+  <button id="nextBtn" class="navBtn" type="button" aria-label="次へ">›</button>
+  <button id="gridBtn" type="button" aria-label="写真一覧">一覧</button>
 </div>
 
 <div class="modal" id="editor">
-  <h2>文字を入れる</h2>
-  <div id="editPreviewWrap"><div id="editPreview">おかえり</div></div>
+  <div id="sheetHead">
+    <div class="handleBar"></div>
+    <h2>文字を入れる</h2>
+  </div>
   <textarea id="capInput" placeholder="この写真に入れたい文字を書いてね" maxlength="60"></textarea>
   <div class="fontGrid" id="fontGrid">
     <button class="fontOpt f-mincho" data-font="f-mincho">おかえり<small>明朝</small></button>
@@ -154,9 +161,18 @@
   <div id="krNote"></div>
   <div class="rowBtns">
     <button class="abtn" id="capDeleteBtn">文字を消す</button>
+  </div>
+  <div class="rowBtns">
     <button class="abtn" id="editCancelBtn">もどる</button>
     <button class="abtn primary" id="capSaveBtn">保存する</button>
   </div>
+  <div class="rowBtns photoBtns">
+    <button class="abtn" id="addPhotoBtn" type="button">写真を追加</button>
+    <button class="abtn danger" id="deletePhotoBtn" type="button" style="display:none">この写真を消す</button>
+    <button class="abtn danger" id="deleteYesBtn" type="button" style="display:none">消す</button>
+    <button class="abtn" id="deleteNoBtn" type="button" style="display:none">やめる</button>
+  </div>
+  <div id="photoMsg"></div>
   <button id="anniOpenBtn" type="button">記念日を追加</button>
   <div id="anniPanel">
     <h3>記念日のメッセージ</h3>
@@ -230,7 +246,7 @@ const slideA = document.getElementById("slideA");
 const slideB = document.getElementById("slideB");
 let front = slideA, back = slideB;
 let order = [], orderPos = 0, currentIdx = 0;
-let controlsShown = false, modalOpen = false;
+let modalOpen = false;
 let timer = null;
 
 function shuffled(arr) {
@@ -258,9 +274,9 @@ function renderCaption() {
     el.style.display = "";
   } else {
     el.textContent = "";
+    el.className = "";
     el.style.display = "none";
   }
-  document.getElementById("counter").textContent = (currentIdx + 1) + " / " + photos.length;
 }
 function showPhoto(idx, instant) {
   currentIdx = ((idx % photos.length) + photos.length) % photos.length;
@@ -290,44 +306,76 @@ function prevPhoto() {
 }
 function startTimer() {
   stopTimer();
-  if (!controlsShown && !modalOpen) {
+  if (!modalOpen) {
     timer = setInterval(nextPhoto, 5000);
   }
 }
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 
-/* ---------- controls ---------- */
-const controlsEl = document.getElementById("controls");
-function showControls() {
-  controlsShown = true;
-  controlsEl.classList.add("show");
-  stopTimer();
+/* ---------- random translucent photo background (editor sheet / grid) ---------- */
+function setRandomBg(el) {
+  if (!photos.length) return;
+  const src = photos[Math.floor(Math.random() * photos.length)].src;
+  el.style.backgroundImage = "linear-gradient(rgba(14,10,24,.74), rgba(14,10,24,.74)), url(\"" + src + "\")";
 }
-function hideControls() {
-  controlsShown = false;
-  controlsEl.classList.remove("show");
-  startTimer();
-}
+
+/* ---------- prev / next buttons ---------- */
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+prevBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
+nextBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
+document.getElementById("gridBtn").addEventListener("pointerdown", (e) => { e.stopPropagation(); });
+prevBtn.addEventListener("click", () => {
+  prevPhoto();
+  stopTimer(); startTimer();
+});
+nextBtn.addEventListener("click", () => {
+  nextPhoto();
+  stopTimer(); startTimer();
+});
+
+/* ---------- tap photo -> editor ---------- */
 document.getElementById("stage").addEventListener("pointerdown", (e) => {
   if (modalOpen) return;
-  if (e.target.closest("#controls") || e.target.closest("#mascot") || e.target.closest("#anniBtn")) return;
-  if (controlsShown) hideControls(); else showControls();
+  if (e.target.closest("#mascot")) return;
+  if (e.target.closest("#anniBtn")) return;
+  if (e.target.closest(".navBtn")) return;
+  if (e.target.closest("#gridBtn")) return;
+  openEditor();
 });
-document.getElementById("prevBtn").addEventListener("click", () => { prevPhoto(); });
-document.getElementById("nextBtn").addEventListener("click", () => { nextPhoto(); });
+function closeEditorAndResume() {
+  const ed = document.getElementById("editor");
+  ed.classList.remove("open");
+  ed.style.transform = "";
+  ed.style.transition = "";
+  ed.style.animation = "";
+  document.getElementById("stage").classList.remove("editing");
+  modalOpen = false;
+  startTimer();
+}
 function closeModalAndResume(id) {
   document.getElementById(id).classList.remove("open");
   modalOpen = false;
-  hideControls();
+  startTimer();
 }
 
 /* ---------- editor ---------- */
 let editFont = "f-round";
 const capInput = document.getElementById("capInput");
-const editPreview = document.getElementById("editPreview");
+const editorEl = document.getElementById("editor");
+/* live preview: typing is mirrored onto the stage caption on the photo itself */
 function refreshPreview() {
-  editPreview.textContent = capInput.value || "おかえり";
-  editPreview.className = editFont;
+  const el = document.getElementById("captionText");
+  const text = capInput.value;
+  if (text) {
+    el.textContent = text;
+    el.className = editFont;
+    el.style.display = "";
+  } else {
+    el.textContent = "";
+    el.className = "";
+    el.style.display = "none";
+  }
 }
 function refreshFontSel() {
   document.querySelectorAll(".fontOpt").forEach(b => {
@@ -341,15 +389,23 @@ function openEditor() {
   editFont = cap ? (cap.font || "f-round") : "f-round";
   document.getElementById("krNote").textContent = "";
   refreshFontSel(); refreshPreview();
+  setPhotoMsg(""); updatePhotoControls();
+  editorEl.style.transform = "";
+  editorEl.style.transition = "";
+  editorEl.style.animation = "";
+  setRandomBg(editorEl);
   modalOpen = true; stopTimer();
-  document.getElementById("editor").classList.add("open");
+  document.getElementById("stage").classList.add("editing");
+  editorEl.classList.add("open");
 }
-document.getElementById("editBtn").addEventListener("click", openEditor);
 capInput.addEventListener("input", refreshPreview);
 document.querySelectorAll(".fontOpt").forEach(b => {
   b.addEventListener("click", () => { editFont = b.dataset.font; refreshFontSel(); refreshPreview(); });
 });
-document.getElementById("editCancelBtn").addEventListener("click", () => closeModalAndResume("editor"));
+document.getElementById("editCancelBtn").addEventListener("click", () => {
+  renderCaption(); /* discard unsaved typing, restore the saved caption */
+  closeEditorAndResume();
+});
 document.getElementById("capSaveBtn").addEventListener("click", () => {
   const p = photos[currentIdx];
   const text = capInput.value.trim();
@@ -358,14 +414,136 @@ document.getElementById("capSaveBtn").addEventListener("click", () => {
   saveJSON(LS_CAP, captions);
   renderCaption();
   toast("保存したよ");
-  closeModalAndResume("editor");
+  closeEditorAndResume();
 });
 document.getElementById("capDeleteBtn").addEventListener("click", () => {
   const p = photos[currentIdx];
   delete captions[p.id];
   saveJSON(LS_CAP, captions);
-  capInput.value = ""; refreshPreview(); renderCaption();
+  capInput.value = ""; refreshPreview();
   toast("文字を消したよ");
+});
+
+/* ---------- sheet drag-to-dismiss (grab the handle / head, pull down) ---------- */
+const sheetHead = document.getElementById("sheetHead");
+let sheetDrag = null;
+sheetHead.addEventListener("pointerdown", (e) => {
+  sheetDrag = { startY: e.clientY, dy: 0 };
+  if (sheetHead.setPointerCapture) {
+    try { sheetHead.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  editorEl.style.animation = "none";
+  editorEl.style.transition = "none";
+});
+sheetHead.addEventListener("pointermove", (e) => {
+  if (!sheetDrag) return;
+  sheetDrag.dy = Math.max(0, e.clientY - sheetDrag.startY);
+  editorEl.style.transform = "translateY(" + sheetDrag.dy + "px)";
+});
+function endSheetDrag() {
+  if (!sheetDrag) return;
+  const dy = sheetDrag.dy;
+  sheetDrag = null;
+  if (dy > 80) {
+    /* pulled down far enough: close with the same semantics as もどる */
+    renderCaption();
+    closeEditorAndResume();
+  } else {
+    /* short pull: snap back */
+    editorEl.style.transition = "transform .25s ease";
+    editorEl.style.transform = "translateY(0px)";
+    setTimeout(() => {
+      editorEl.style.transition = "";
+      editorEl.style.transform = "";
+      editorEl.style.animation = "";
+    }, 260);
+  }
+}
+sheetHead.addEventListener("pointerup", endSheetDrag);
+sheetHead.addEventListener("pointercancel", endSheetDrag);
+
+/* ---------- photo add / delete (inside the editor) ---------- */
+const addPhotoBtn = document.getElementById("addPhotoBtn");
+const deletePhotoBtn = document.getElementById("deletePhotoBtn");
+const deleteYesBtn = document.getElementById("deleteYesBtn");
+const deleteNoBtn = document.getElementById("deleteNoBtn");
+const photoMsg = document.getElementById("photoMsg");
+let deleteArmed = false;
+function setPhotoMsg(msg) { photoMsg.textContent = msg || ""; }
+function resetDeleteConfirm() {
+  deleteArmed = false;
+  deletePhotoBtn.textContent = "この写真を消す";
+  deletePhotoBtn.disabled = false;
+  deleteYesBtn.style.display = "none";
+  deleteNoBtn.style.display = "none";
+}
+function updatePhotoControls() {
+  if (photos.length <= 1) {
+    /* the very last remaining photo can never be deleted */
+    deletePhotoBtn.style.display = "none";
+    resetDeleteConfirm();
+    setPhotoMsg("最後の1枚は消せないよ");
+    return;
+  }
+  /* added photos and built-ins alike can be deleted from the editor
+     (built-ins are hidden via yeonjun_hidden_v1, added ones removed) */
+  deletePhotoBtn.style.display = "";
+  resetDeleteConfirm();
+}
+addPhotoBtn.addEventListener("click", () => {
+  setPhotoMsg("");
+  resetDeleteConfirm();
+  document.getElementById("fileInput").click();
+});
+deletePhotoBtn.addEventListener("click", () => {
+  if (photos.length <= 1) return;
+  deleteArmed = true;
+  deletePhotoBtn.textContent = "本当に消す?";
+  deletePhotoBtn.disabled = true;
+  deleteYesBtn.style.display = "";
+  deleteNoBtn.style.display = "";
+});
+deleteNoBtn.addEventListener("click", () => {
+  updatePhotoControls();
+});
+deleteYesBtn.addEventListener("click", () => {
+  const photo = photos[currentIdx];
+  if (!deleteArmed || !photo) return;
+  if (photos.length <= 1) { updatePhotoControls(); return; }
+  const oldOrderIds = order.map(i => photos[i] && photos[i].id);
+  const oi = oldOrderIds.indexOf(photo.id);
+  let targetId = null;
+  if (oi >= 0 && oldOrderIds.length > 1) targetId = oldOrderIds[(oi + 1) % oldOrderIds.length];
+  if (!targetId || targetId === photo.id) {
+    for (let i = 0; i < photos.length; i++) {
+      if (photos[i].id !== photo.id) { targetId = photos[i].id; break; }
+    }
+  }
+  if (photo.builtin) {
+    if (hiddenBuiltins.indexOf(photo.id) < 0) hiddenBuiltins.push(photo.id);
+    saveJSON(LS_HIDDEN, hiddenBuiltins);
+  } else {
+    added = added.filter(a => a.id !== photo.id);
+    saveJSON(LS_ADD, added);
+  }
+  delete captions[photo.id];
+  saveJSON(LS_CAP, captions);
+  rebuildPhotos();
+  const remainingIds = oldOrderIds.filter(id => id && id !== photo.id);
+  order = remainingIds.map(id => photos.findIndex(p => p.id === id)).filter(i => i >= 0);
+  let targetIdx = photos.findIndex(p => p.id === targetId);
+  if (targetIdx < 0) targetIdx = 0;
+  if (firstId === photo.id) firstId = photos[targetIdx].id;
+  firstIdx = photos.findIndex(p => p.id === firstId);
+  if (firstIdx < 0) { firstIdx = targetIdx; firstId = photos[targetIdx].id; }
+  orderPos = order.indexOf(targetIdx);
+  if (orderPos < 0) { order.unshift(targetIdx); orderPos = 0; }
+  anniDismissed = true;
+  hideAnniOverlay();
+  resetDeleteConfirm();
+  closeEditorAndResume();
+  showPhoto(targetIdx, false);
+  toast("写真を消したよ");
 });
 
 /* ---------- Korean conversion (on-device) ---------- */
@@ -553,11 +731,11 @@ function renderGrid() {
 document.getElementById("gridBtn").addEventListener("click", () => {
   pendingDeleteId = null;
   renderGrid();
+  setRandomBg(gridModal);
   modalOpen = true; stopTimer();
   gridModal.classList.add("open");
 });
 document.getElementById("gridCloseBtn").addEventListener("click", () => closeModalAndResume("gridModal"));
-document.getElementById("addBtn").addEventListener("click", () => document.getElementById("fileInput").click());
 document.getElementById("fileInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
   e.target.value = "";
@@ -575,8 +753,16 @@ document.getElementById("fileInput").addEventListener("change", (e) => {
     added.push(entry);
     if (!saveJSON(LS_ADD, added)) { added.pop(); toast("保存できなかった…容量オーバーかも"); return; }
     rebuildPhotos();
+    const idx = photos.length - 1; /* the new photo is appended last */
+    order = order.filter(i => i !== idx);
+    order.push(idx);
+    orderPos = order.length - 1;
+    anniDismissed = true;
+    hideAnniOverlay();
+    gridModal.classList.remove("open");
+    closeEditorAndResume();
+    showPhoto(idx, false);
     toast("写真を追加したよ");
-    hideControls();
   };
   img.src = url;
 });
