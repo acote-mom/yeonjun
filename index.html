@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="yeonjun">
 <meta name="theme-color" content="#14101c">
 <link id="appIconLink" rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<script>(function(){try{var n=new URLSearchParams(location.search).get("icon");if(n&&/^b\d+$/.test(n)){document.getElementById("appIconLink").href="icon-"+n+".png";}}catch(e){}})();</script>
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1353,37 +1354,23 @@ window.addEventListener("resize", () => {
   updateBubbleSide();
 });
 
-/* ---- home-screen icon: favourite photo ---- */
+/* ---- home-screen icon: favourite photo (per-photo page) ---- */
 (function(){
-  var LS_ICON = "yeonjun_icon_v1";
-  var link = document.getElementById("appIconLink");
-  function applyIcon(u){ if(!u||!link) return; link.href = u;
-    var f=document.querySelector('link[rel="icon"]'); if(f) f.href=u; }
-  try { applyIcon(localStorage.getItem(LS_ICON)); } catch(e) {}
+  var params = new URLSearchParams(location.search);
+  var curIcon = params.get("icon");
+  if (curIcon && /^b\d+$/.test(curIcon)) {
+    setTimeout(function(){ if (typeof toast === "function") toast("このページをホーム画面に追加すると、この写真がアイコンになるよ"); }, 1200);
+  }
   var btn = document.getElementById("iconBtn");
   var msg = document.getElementById("iconMsg");
-  if(!btn) return;
+  if (!btn) return;
   btn.addEventListener("click", function(){
-    var p = (typeof photos!=="undefined" && photos.length) ? photos[currentIdx] : null;
-    if(!p) { if(msg) msg.textContent="写真が見つからなかったよ"; return; }
-    var im = new Image();
-    im.onload = function(){
-      try {
-        var size=512, c=document.createElement("canvas"); c.width=size; c.height=size;
-        var ctx=c.getContext("2d");
-        var s=Math.min(im.naturalWidth, im.naturalHeight);
-        ctx.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);
-        var url=c.toDataURL("image/png");
-        if(url.length>900000) url=c.toDataURL("image/jpeg",0.88);
-        applyIcon(url);
-        try { localStorage.setItem(LS_ICON, url); } catch(e) {}
-        var text="この写真をアイコンにしたよ！\nホーム画面に置き直してね：今のアイコンを長押しで削除 → 共有ボタン →「ホーム画面に追加」";
-        if(msg) msg.textContent=text;
-        if(typeof toast==="function") toast("アイコンにしたよ！置き直してね");
-      } catch(e) { if(msg) msg.textContent="うまくいかなかったよ。もう一度試してね"; }
-    };
-    im.onerror=function(){ if(msg) msg.textContent="うまくいかなかったよ。もう一度試してね"; };
-    im.src=p.src;
+    var p = (typeof photos !== "undefined" && photos.length) ? photos[currentIdx] : null;
+    if (!p) { if (msg) msg.textContent = "写真が見つからなかったよ"; return; }
+    if (!p.builtin) { if (msg) msg.textContent = "追加した写真はアイコンにできないよ。最初から入っている写真で選んでね"; return; }
+    if (curIcon === p.id) { if (msg) msg.textContent = "もうこの写真のページだよ。そのまま、下の共有ボタンから「ホーム画面に追加」してね"; return; }
+    if (msg) msg.textContent = "この写真のページに移動するよ。移動したら、共有ボタンから「ホーム画面に追加」してね";
+    setTimeout(function(){ location.href = location.pathname + "?icon=" + p.id; }, 900);
   });
 })();
 </script>
