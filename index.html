@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>yeonjun</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="yeonjun">
+<meta name="theme-color" content="#14101c">
+<link id="appIconLink" rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Yomogi&family=M+PLUS+Rounded+1c:wght@700;800&family=Yuji+Syuku&display=swap" rel="stylesheet">
@@ -108,6 +115,7 @@
   #krNote { font-size:11px; color:#fbbf24; min-height:14px; margin-top:4px; text-align:center; }
   .photoBtns { margin-top:10px; }
   .abtn.danger { border-color:rgba(248,113,113,.65); color:#fecaca; }
+  #iconMsg { font-size:12px; color:#fbbf24; min-height:16px; margin-top:5px; text-align:center; white-space:pre-wrap; }
   #photoMsg { font-size:12px; color:#fbbf24; min-height:16px; margin-top:5px; text-align:center; }
   /* grid */
   #gridWrap { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
@@ -178,6 +186,10 @@
     <button class="abtn" id="addPhotoBtn" type="button">写真を追加</button>
     <button class="abtn danger" id="deletePhotoBtn" type="button" style="display:none">この写真を消す</button>
   </div>
+  <div class="rowBtns">
+    <button class="abtn" id="iconBtn" type="button">★ この写真をホーム画面アイコンにする</button>
+  </div>
+  <div id="iconMsg"></div>
   <div id="photoMsg"></div>
   <button id="anniOpenBtn" type="button">記念日を追加</button>
   <div id="anniPanel">
@@ -1340,6 +1352,40 @@ window.addEventListener("resize", () => {
   mascotEl.style.top = Math.max(0, y) + "px";
   updateBubbleSide();
 });
+
+/* ---- home-screen icon: favourite photo ---- */
+(function(){
+  var LS_ICON = "yeonjun_icon_v1";
+  var link = document.getElementById("appIconLink");
+  function applyIcon(u){ if(!u||!link) return; link.href = u;
+    var f=document.querySelector('link[rel="icon"]'); if(f) f.href=u; }
+  try { applyIcon(localStorage.getItem(LS_ICON)); } catch(e) {}
+  var btn = document.getElementById("iconBtn");
+  var msg = document.getElementById("iconMsg");
+  if(!btn) return;
+  btn.addEventListener("click", function(){
+    var p = (typeof photos!=="undefined" && photos.length) ? photos[currentIdx] : null;
+    if(!p) { if(msg) msg.textContent="写真が見つからなかったよ"; return; }
+    var im = new Image();
+    im.onload = function(){
+      try {
+        var size=512, c=document.createElement("canvas"); c.width=size; c.height=size;
+        var ctx=c.getContext("2d");
+        var s=Math.min(im.naturalWidth, im.naturalHeight);
+        ctx.drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,size,size);
+        var url=c.toDataURL("image/png");
+        if(url.length>900000) url=c.toDataURL("image/jpeg",0.88);
+        applyIcon(url);
+        try { localStorage.setItem(LS_ICON, url); } catch(e) {}
+        var text="この写真をアイコンにしたよ！\nホーム画面に置き直してね：今のアイコンを長押しで削除 → 共有ボタン →「ホーム画面に追加」";
+        if(msg) msg.textContent=text;
+        if(typeof toast==="function") toast("アイコンにしたよ！置き直してね");
+      } catch(e) { if(msg) msg.textContent="うまくいかなかったよ。もう一度試してね"; }
+    };
+    im.onerror=function(){ if(msg) msg.textContent="うまくいかなかったよ。もう一度試してね"; };
+    im.src=p.src;
+  });
+})();
 </script>
 </body>
 </html>
